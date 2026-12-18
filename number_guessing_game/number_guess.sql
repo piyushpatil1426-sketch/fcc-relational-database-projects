@@ -50,7 +50,8 @@ SET default_table_access_method = heap;
 CREATE TABLE public.games (
     game_id integer NOT NULL,
     user_id integer NOT NULL,
-    guesses integer NOT NULL
+    guesses integer NOT NULL,
+    CONSTRAINT games_guesses_positive CHECK (guesses > 0)
 );
 
 
@@ -130,53 +131,26 @@ ALTER TABLE ONLY public.users ALTER COLUMN user_id SET DEFAULT nextval('public.u
 -- Data for Name: games; Type: TABLE DATA; Schema: public; Owner: freecodecamp
 --
 
-INSERT INTO public.games VALUES (1, 1, 187);
-INSERT INTO public.games VALUES (2, 1, 781);
-INSERT INTO public.games VALUES (3, 2, 784);
-INSERT INTO public.games VALUES (4, 2, 188);
-INSERT INTO public.games VALUES (5, 1, 289);
-INSERT INTO public.games VALUES (6, 1, 706);
-INSERT INTO public.games VALUES (7, 1, 781);
-INSERT INTO public.games VALUES (8, 3, 104);
-INSERT INTO public.games VALUES (9, 3, 452);
-INSERT INTO public.games VALUES (10, 4, 320);
-INSERT INTO public.games VALUES (11, 4, 191);
-INSERT INTO public.games VALUES (12, 3, 525);
-INSERT INTO public.games VALUES (13, 3, 904);
-INSERT INTO public.games VALUES (14, 3, 983);
-INSERT INTO public.games VALUES (15, 5, 612);
-INSERT INTO public.games VALUES (16, 5, 526);
-INSERT INTO public.games VALUES (17, 6, 663);
-INSERT INTO public.games VALUES (18, 6, 162);
-INSERT INTO public.games VALUES (19, 5, 756);
-INSERT INTO public.games VALUES (20, 5, 314);
-INSERT INTO public.games VALUES (21, 5, 84);
 
 
 --
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: freecodecamp
 --
 
-INSERT INTO public.users VALUES (1, 'user_1797480280887');
-INSERT INTO public.users VALUES (2, 'user_1797480280886');
-INSERT INTO public.users VALUES (3, 'user_1797481033410');
-INSERT INTO public.users VALUES (4, 'user_1797481033409');
-INSERT INTO public.users VALUES (5, 'user_1797481242136');
-INSERT INTO public.users VALUES (6, 'user_1797481242135');
 
 
 --
 -- Name: games_game_id_seq; Type: SEQUENCE SET; Schema: public; Owner: freecodecamp
 --
 
-SELECT pg_catalog.setval('public.games_game_id_seq', 21, true);
+SELECT pg_catalog.setval('public.games_game_id_seq', 1, false);
 
 
 --
 -- Name: users_user_id_seq; Type: SEQUENCE SET; Schema: public; Owner: freecodecamp
 --
 
-SELECT pg_catalog.setval('public.users_user_id_seq', 6, true);
+SELECT pg_catalog.setval('public.users_user_id_seq', 1, false);
 
 
 --

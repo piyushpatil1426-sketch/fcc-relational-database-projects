@@ -1,57 +1,94 @@
-#! /bin/bash
+#!/bin/bash
 
 PSQL="psql -X --username=freecodecamp --dbname=salon --no-align --tuples-only -c"
+
+escape_sql() {
+  printf '%s' "${1//\'/\'\'}"
+}
 
 echo -e "\n~~~~~ MY SALON ~~~~~\n"
 echo -e "Welcome to My Salon, how can I help you?\n"
 
 MAIN_MENU() {
-  if [[ $1 ]]
-  then
-    echo -e "\n$1"
-  fi
+  local prompt_msg=${1:-}
+  local available_services service_id name service_id_selected service_name
 
-  AVAILABLE_SERVICES=$($PSQL "SELECT service_id, name FROM services ORDER BY service_id")
-  while IFS="|" read -r SERVICE_ID NAME
-  do
-    echo "$SERVICE_ID) $NAME"
-  done <<< "$AVAILABLE_SERVICES"
+  while true; do
+    if [[ -n $prompt_msg ]]; then
+      echo -e "\n$prompt_msg"
+    fi
 
-  read SERVICE_ID_SELECTED
+    available_services=$($PSQL "SELECT service_id, name FROM services ORDER BY service_id;")
+    while IFS="|" read -r service_id name; do
+      [[ -n $service_id ]] && echo "$service_id) $name"
+    done <<< "$available_services"
 
-  if [[ ! $SERVICE_ID_SELECTED =~ ^[0-9]+$ ]]
-  then
-    MAIN_MENU "I could not find that service. What would you like today?"
-  else
-    SERVICE_NAME=$($PSQL "SELECT name FROM services WHERE service_id = $SERVICE_ID_SELECTED")
+    if ! read -r service_id_selected; then
+      return 1
+    fi
 
-    if [[ -z $SERVICE_NAME ]]
-    then
-      MAIN_MENU "I could not find that service. What would you like today?"
-    else
-      echo -e "\nWhat's your phone number?"
-      read CUSTOMER_PHONE
+    if [[ ! $service_id_selected =~ ^[0-9]+$ ]] || (( ${#service_id_selected} > 9 )); then
+      prompt_msg="I could not find that service. What would you like today?"
+      continue
+    fi
 
-      CUSTOMER_NAME=$($PSQL "SELECT name FROM customers WHERE phone = '$CUSTOMER_PHONE'")
+    service_name=$($PSQL "SELECT name FROM services WHERE service_id = $service_id_selected;")
+    if [[ -z $service_name ]]; then
+      prompt_msg="I could not find that service. What would you like today?"
+      continue
+    fi
 
-      if [[ -z $CUSTOMER_NAME ]]
-      then
-        echo -e "\nI don't have a record for that phone number, what's your name?"
-        read CUSTOMER_NAME
+    break
+  done
 
-        INSERT_CUSTOMER_RESULT=$($PSQL "INSERT INTO customers(name, phone) VALUES('$CUSTOMER_NAME', '$CUSTOMER_PHONE')")
-      fi
+  echo -e "\nWhat's your phone number?"
+  while read -r CUSTOMER_PHONE; do
+    [[ -n $CUSTOMER_PHONE ]] && break
+    echo "Please enter a valid phone number:"
+  done
+  [[ -z ${CUSTOMER_PHONE:-} ]] && return 1
 
-      CUSTOMER_ID=$($PSQL "SELECT customer_id FROM customers WHERE phone = '$CUSTOMER_PHONE'")
+  local safe_phone
+  safe_phone=$(escape_sql "$CUSTOMER_PHONE")
+  CUSTOMER_NAME=$($PSQL "SELECT name FROM customers WHERE phone = '$safe_phone';")
 
-      echo -e "\nWhat time would you like your $SERVICE_NAME, $CUSTOMER_NAME?"
-      read SERVICE_TIME
+  if [[ -z $CUSTOMER_NAME ]]; then
+    echo -e "\nI don't have a record for that phone number, what's your name?"
+    while read -r CUSTOMER_NAME; do
+      [[ -n $CUSTOMER_NAME ]] && break
+      echo "Please enter your name:"
+    done
+    [[ -z ${CUSTOMER_NAME:-} ]] && return 1
 
-      INSERT_APPOINTMENT_RESULT=$($PSQL "INSERT INTO appointments(customer_id, service_id, time) VALUES($CUSTOMER_ID, $SERVICE_ID_SELECTED, '$SERVICE_TIME')")
-
-      echo -e "\nI have put you down for a $SERVICE_NAME at $SERVICE_TIME, $CUSTOMER_NAME."
+    local safe_name
+    safe_name=$(escape_sql "$CUSTOMER_NAME")
+    if ! $PSQL "INSERT INTO customers(name, phone) VALUES('$safe_name', '$safe_phone');" >/dev/null; then
+      echo "Could not save customer record." >&2
+      return 1
     fi
   fi
+
+  CUSTOMER_ID=$($PSQL "SELECT customer_id FROM customers WHERE phone = '$safe_phone';")
+  if [[ -z $CUSTOMER_ID ]]; then
+    echo "Could not retrieve customer ID." >&2
+    return 1
+  fi
+
+  echo -e "\nWhat time would you like your $service_name, $CUSTOMER_NAME?"
+  while read -r SERVICE_TIME; do
+    [[ -n $SERVICE_TIME ]] && break
+    echo "Please enter a valid appointment time:"
+  done
+  [[ -z ${SERVICE_TIME:-} ]] && return 1
+
+  local safe_time
+  safe_time=$(escape_sql "$SERVICE_TIME")
+  if ! $PSQL "INSERT INTO appointments(customer_id, service_id, time) VALUES($CUSTOMER_ID, $service_id_selected, '$safe_time');" >/dev/null; then
+    echo "Could not schedule appointment." >&2
+    return 1
+  fi
+
+  echo -e "\nI have put you down for a $service_name at $SERVICE_TIME, $CUSTOMER_NAME."
 }
 
 MAIN_MENU

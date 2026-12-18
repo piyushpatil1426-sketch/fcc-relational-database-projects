@@ -161,27 +161,11 @@ SELECT pg_catalog.setval('public.types_type_id_seq', 3, true);
 
 
 --
--- Name: elements elements_atomic_number_key; Type: CONSTRAINT; Schema: public; Owner: freecodecamp
---
-
-ALTER TABLE ONLY public.elements
-    ADD CONSTRAINT elements_atomic_number_key UNIQUE (atomic_number);
-
-
---
 -- Name: elements elements_pkey; Type: CONSTRAINT; Schema: public; Owner: freecodecamp
 --
 
 ALTER TABLE ONLY public.elements
     ADD CONSTRAINT elements_pkey PRIMARY KEY (atomic_number);
-
-
---
--- Name: properties properties_atomic_number_key; Type: CONSTRAINT; Schema: public; Owner: freecodecamp
---
-
-ALTER TABLE ONLY public.properties
-    ADD CONSTRAINT properties_atomic_number_key UNIQUE (atomic_number);
 
 
 --
@@ -222,14 +206,6 @@ ALTER TABLE ONLY public.elements
 
 ALTER TABLE ONLY public.properties
     ADD CONSTRAINT properties_atomic_number_fkey FOREIGN KEY (atomic_number) REFERENCES public.elements(atomic_number);
-
-
---
--- Name: properties properties_atomic_number_fkey1; Type: FK CONSTRAINT; Schema: public; Owner: freecodecamp
---
-
-ALTER TABLE ONLY public.properties
-    ADD CONSTRAINT properties_atomic_number_fkey1 FOREIGN KEY (atomic_number) REFERENCES public.elements(atomic_number);
 
 
 --

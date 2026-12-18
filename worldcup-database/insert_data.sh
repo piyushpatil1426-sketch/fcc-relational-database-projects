@@ -9,34 +9,37 @@ fi
 
 # Do not change code above this line. Use the PSQL variable above to query your database.
 
-echo $($PSQL "TRUNCATE TABLE games, teams;")
+if [[ ! -f games.csv ]]; then
+  echo "Error: games.csv not found in $(pwd)" >&2
+  exit 1
+fi
 
-cat games.csv | while IFS="," read YEAR ROUND WINNER OPPONENT WINNER_GOALS OPPONENT_GOALS
-do
-  # Skip header row
-  if [[ $YEAR != "year" ]]
-  then
-    # Get winner_id
-    WINNER_ID=$($PSQL "SELECT team_id FROM teams WHERE name='$WINNER'")
+get_or_create_team() {
+  local safe_name=${1//\'/\'\'}
+  local team_id
 
-    # If not found, insert winner
-    if [[ -z $WINNER_ID ]]
-    then
-      INSERT_WINNER_RESULT=$($PSQL "INSERT INTO teams(name) VALUES('$WINNER')")
-      WINNER_ID=$($PSQL "SELECT team_id FROM teams WHERE name='$WINNER'")
-    fi
-
-    # Get opponent_id
-    OPPONENT_ID=$($PSQL "SELECT team_id FROM teams WHERE name='$OPPONENT'")
-
-    # If not found, insert opponent
-    if [[ -z $OPPONENT_ID ]]
-    then
-      INSERT_OPPONENT_RESULT=$($PSQL "INSERT INTO teams(name) VALUES('$OPPONENT')")
-      OPPONENT_ID=$($PSQL "SELECT team_id FROM teams WHERE name='$OPPONENT'")
-    fi
-
-    # Insert game row
-    INSERT_GAME_RESULT=$($PSQL "INSERT INTO games(year, round, winner_id, opponent_id, winner_goals, opponent_goals) VALUES($YEAR, '$ROUND', $WINNER_ID, $OPPONENT_ID, $WINNER_GOALS, $OPPONENT_GOALS)")
+  team_id=$($PSQL "SELECT team_id FROM teams WHERE name='$safe_name';")
+  if [[ -z $team_id ]]; then
+    $PSQL "INSERT INTO teams(name) VALUES('$safe_name') ON CONFLICT (name) DO NOTHING;" >/dev/null
+    team_id=$($PSQL "SELECT team_id FROM teams WHERE name='$safe_name';")
   fi
-done
+  printf '%s' "$team_id"
+}
+
+$PSQL "TRUNCATE TABLE games, teams;" >/dev/null
+
+while IFS="," read -r YEAR ROUND WINNER OPPONENT WINNER_GOALS OPPONENT_GOALS; do
+  # Strip potential Windows CRLF from last column
+  OPPONENT_GOALS=${OPPONENT_GOALS%$'\r'}
+
+  # Skip header or blank lines
+  if [[ -z $YEAR || $YEAR == "year" ]]; then
+    continue
+  fi
+
+  WINNER_ID=$(get_or_create_team "$WINNER")
+  OPPONENT_ID=$(get_or_create_team "$OPPONENT")
+  SAFE_ROUND=${ROUND//\'/\'\'}
+
+  $PSQL "INSERT INTO games(year, round, winner_id, opponent_id, winner_goals, opponent_goals) VALUES($YEAR, '$SAFE_ROUND', $WINNER_ID, $OPPONENT_ID, $WINNER_GOALS, $OPPONENT_GOALS);" >/dev/null
+done < games.csv

@@ -165,7 +165,8 @@ ALTER SEQUENCE public.planet_planet_id_seq OWNED BY public.planet.planet_id;
 CREATE TABLE public.space_mission (
     space_mission_id integer NOT NULL,
     name character varying(100) NOT NULL,
-    launch_year integer NOT NULL
+    launch_year integer NOT NULL,
+    planet_id integer
 );
 
 
@@ -326,9 +327,9 @@ INSERT INTO public.planet VALUES (12, 'Planet E', false, 242.00, 'Exoplanet', 3,
 -- Data for Name: space_mission; Type: TABLE DATA; Schema: public; Owner: freecodecamp
 --
 
-INSERT INTO public.space_mission VALUES (1, 'Voyager 1', 1977);
-INSERT INTO public.space_mission VALUES (2, 'Voyager 2', 1977);
-INSERT INTO public.space_mission VALUES (3, 'James Webb Space Telescope', 2021);
+INSERT INTO public.space_mission VALUES (1, 'Voyager 1', 1977, 5);
+INSERT INTO public.space_mission VALUES (2, 'Voyager 2', 1977, 8);
+INSERT INTO public.space_mission VALUES (3, 'James Webb Space Telescope', 2021, NULL);
 
 
 --
@@ -337,7 +338,7 @@ INSERT INTO public.space_mission VALUES (3, 'James Webb Space Telescope', 2021);
 
 INSERT INTO public.star VALUES (1, 'Sun', 4600.00, 'Solar System center', 1, 8);
 INSERT INTO public.star VALUES (2, 'Alpha Centauri', 6000.00, 'Closest sun-like system', 1, 1);
-INSERT INTO public.star VALUES (3, 'Sirius', 242.00, 'Brightest star', 1, 0);
+INSERT INTO public.star VALUES (3, 'Sirius', 242.00, 'Brightest star', 1, 1);
 INSERT INTO public.star VALUES (4, 'Betelgeuse', 10.00, 'Red supergiant', 1, 0);
 INSERT INTO public.star VALUES (5, 'Proxima Centauri', 4850.00, 'Closest star', 1, 2);
 INSERT INTO public.star VALUES (6, 'Vega', 455.00, 'Bright star in Lyra', 1, 0);
@@ -472,6 +473,14 @@ ALTER TABLE ONLY public.moon
 
 ALTER TABLE ONLY public.planet
     ADD CONSTRAINT planet_star_id_fkey FOREIGN KEY (star_id) REFERENCES public.star(star_id);
+
+
+--
+-- Name: space_mission space_mission_planet_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: freecodecamp
+--
+
+ALTER TABLE ONLY public.space_mission
+    ADD CONSTRAINT space_mission_planet_id_fkey FOREIGN KEY (planet_id) REFERENCES public.planet(planet_id);
 
 
 --

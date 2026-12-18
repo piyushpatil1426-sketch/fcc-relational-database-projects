@@ -54,7 +54,9 @@ CREATE TABLE public.games (
     winner_id integer NOT NULL,
     opponent_id integer NOT NULL,
     winner_goals integer NOT NULL,
-    opponent_goals integer NOT NULL
+    opponent_goals integer NOT NULL,
+    CONSTRAINT games_goals_non_negative CHECK (winner_goals >= 0 AND opponent_goals >= 0),
+    CONSTRAINT games_distinct_teams CHECK (winner_id <> opponent_id)
 );
 
 
