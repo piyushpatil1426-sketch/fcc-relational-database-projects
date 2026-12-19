@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Bash syntax and ShellCheck
+        run: |
+          shopt -s globstar
+          for script in **/*.sh; do
+            echo "Checking $script"
+            bash -n "$script"
+            shellcheck -S warning "$script"
+          done
+
+  postgres-smoke-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Create role and restore database dumps
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE freecodecamp WITH LOGIN SUPERUSER;"
+          psql -v ON_ERROR_STOP=1 -f 01-celestial-bodies/universe.sql
+          psql -v ON_ERROR_STOP=1 -f 02-worldcup-database/worldcup.sql
+          psql -v ON_ERROR_STOP=1 -f 03-salon-appointment-scheduler/salon.sql
+          psql -v ON_ERROR_STOP=1 -f 04-periodic-table/periodic_table.sql
+          psql -v ON_ERROR_STOP=1 -f 05-number-guessing-game/number_guess.sql
+
+      - name: Smoke-test World Cup queries
+        run: |
+          output=$(cd 02-worldcup-database && bash queries.sh)
+          echo "$output"
+          grep -q "France" <<< "$output"
+
+      - name: Smoke-test Salon Scheduler CLI
+        run: |
+          output=$(cd 03-salon-appointment-scheduler && printf "1\n555-0100\nAlex\n10:30\n" | bash salon.sh)
+          echo "$output"
+          grep -q "I have put you down for a cut at 10:30, Alex." <<< "$output"
+
+      - name: Smoke-test Periodic Table CLI
+        run: |
+          (
+            cd 04-periodic-table
+            bash element.sh 1 | grep -q "Hydrogen (H)"
+            bash element.sh h | grep -q "Hydrogen (H)"
+            bash element.sh Hydrogen | grep -q "Hydrogen (H)"
+            bash element.sh 999 | grep -q "I could not find that element in the database."
+          )
+
+      - name: Smoke-test Number Guessing Game CLI
+        run: |
+          (
+            cd 05-number-guessing-game
+            (printf "ci_player\n"; seq 1 1000) | bash number_guess.sh > /tmp/ng_out.txt
+            grep -q "You guessed it in" /tmp/ng_out.txt
+          )
