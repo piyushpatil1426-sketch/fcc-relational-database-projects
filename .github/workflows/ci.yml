@@ -89,3 +89,4 @@ jobs:
             (printf "ci_player\n"; seq 1 1000) | bash number_guess.sh > /tmp/ng_out.txt
             grep -q "You guessed it in" /tmp/ng_out.txt
           )
+
